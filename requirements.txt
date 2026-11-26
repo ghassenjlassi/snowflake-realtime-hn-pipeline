@@ -1,0 +1,4 @@
+kafka-python
+sseclient-py
+requests
+python-dotenv

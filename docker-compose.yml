@@ -1,0 +1,36 @@
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.9
+    command:
+      - redpanda start
+      - --overprovisioned
+      - --smp 1
+      - --memory 1G
+      - --reserve-memory 0M
+      # expose two listener profiles: INTERNAL for containers, OUTSIDE for host
+      - --kafka-addr INTERNAL://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      - --advertise-kafka-addr INTERNAL://redpanda:9092,OUTSIDE://localhost:19092
+    ports:
+      - "9092:9092"    # optional (container-internal); you can keep it or drop it
+      - "19092:19092"  # host port to connect from your laptop (kafkacat, etc.)
+      - "9644:9644"    # admin
+    environment:
+      - REDPANDA_AUTO_CREATE_TOPICS=true
+
+  connect:
+    image: directed/kafka-snowflake-connector:latest
+    depends_on: [redpanda]
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: redpanda:9092
+      CONNECT_REST_ADVERTISED_HOST_NAME: connect
+      CONNECT_GROUP_ID: "sf-connect"
+      CONNECT_CONFIG_STORAGE_TOPIC: _sf_connect_config
+      CONNECT_OFFSET_STORAGE_TOPIC: _sf_connect_offsets
+      CONNECT_STATUS_STORAGE_TOPIC: _sf_connect_status
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_REST_PORT: 8083
+    ports: ["8083:8083"]
+    env_file:
+     - ./.env
